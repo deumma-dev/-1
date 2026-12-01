@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>국제신호기 퀴즈</title>
+<style>
+  :root { --bg:#eef2f6; --card:#fff; --ink:#132235; --sub:#586a7e; --line:#cdd7e1; --accent:#0b5cab; --on-accent:#fff; --ok:#13703a; --ok-bg:#e1f3e8; --no:#b3261e; --no-bg:#fbe6e4; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e1621; --card:#18222f; --ink:#e8eef5; --sub:#9db0c4; --line:#334356; --accent:#6ab0ff; --on-accent:#08182b; --ok:#6fd69a; --ok-bg:#143526; --no:#ff9a92; --no-bg:#43201f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui, "Malgun Gothic", sans-serif; word-break:keep-all; }
+  main { max-width:640px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:1.45rem; margin:0 0 16px; }
+  h2 { font-size:1.15rem; margin:0 0 12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  fieldset { border:0; padding:0; margin:0 0 16px; }
+  legend { font-weight:700; margin-bottom:6px; padding:0; }
+  label { display:block; padding:4px 0; cursor:pointer; }
+  button { font:inherit; color:var(--ink); background:var(--card); border:2px solid var(--line); border-radius:10px; padding:10px 16px; cursor:pointer; }
+  button:not(:disabled):hover { border-color:var(--accent); }
+  button:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  button:disabled { cursor:default; }
+  .primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:700; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .status { display:flex; justify-content:space-between; color:var(--sub); gap:8px; }
+  progress { width:100%; height:8px; accent-color:var(--accent); margin:6px 0 12px; }
+  .flag { display:block; width:100%; height:auto; filter:drop-shadow(0 0 1px #000a); }
+  .big { max-width:240px; margin:8px auto 4px; }
+  .prompt { text-align:center; font-size:1.2rem; font-weight:700; margin:8px 0; }
+  .choices { display:grid; gap:8px; margin-top:16px; }
+  .choices.flags { grid-template-columns:1fr 1fr; }
+  .choice { text-align:left; display:flex; align-items:center; gap:10px; }
+  .choice .num { color:var(--sub); font-weight:700; }
+  .choice .flag { max-width:130px; margin:0 auto; }
+  .choice.correct { border-color:var(--ok); background:var(--ok-bg); }
+  .choice.wrong { border-color:var(--no); background:var(--no-bg); }
+  .feedback { min-height:1.6em; margin:14px 0 8px; font-weight:700; }
+  .ok { color:var(--ok); } .no { color:var(--no); }
+  .score { font-size:2.6rem; font-weight:800; margin:0; }
+  ul.wrong-list { list-style:none; margin:0; padding:0; }
+  .wrong-list li { display:grid; grid-template-columns:84px 1fr; gap:14px; align-items:center; padding:12px 0; border-top:1px solid var(--line); }
+  .wrong-list p { margin:0; }
+  .muted { color:var(--sub); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>⚓ 국제신호기 학습 퀴즈</h1>
+  <div id="app"></div>
+</main>
+<script>
+const W="#fff", R="#d8222a", B="#0a3d91", Y="#ffd100", K="#111";
+const rect=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+const poly=(p,c)=>`<polygon points="${p}" fill="${c}"/>`;
+const line=(d,c,w)=>`<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none"/>`;
+const bg=c=>rect(0,0,120,100,c);
+const hstripes=a=>{ let y=0; return a.map(([h,c])=>{ const s=rect(0,y,120,h,c); y+=h; return s; }).join(""); };
+const quarters=(a,b)=>bg(b)+rect(0,0,60,50,a)+rect(60,50,60,50,a);
+const saltire=(back,c)=>bg(back)+line("M0 0L120 100M120 0L0 100",c,18);
+
+// [글자, 호출어, 도형, 뜻(R은 단독 신호 뜻 없음)]
+const FLAGS = [
+  ["A","Alfa", rect(0,0,60,100,W)+poly("60,0 120,0 90,50 120,100 60,100",B), "잠수부를 내리고 있다. 저속으로 충분히 피하라."],
+  ["B","Bravo", poly("0,0 120,0 90,50 120,100 0,100",R), "위험물을 싣거나, 내리거나, 운송 중이다."],
+  ["C","Charlie", hstripes([[20,B],[20,W],[20,R],[20,W],[20,B]]), "그렇다. (긍정)"],
+  ["D","Delta", hstripes([[25,Y],[50,B],[25,Y]]), "나를 피하라. 조종에 어려움이 있다."],
+  ["E","Echo", hstripes([[50,B],[50,R]]), "나는 우현으로 변침하고 있다."],
+  ["F","Foxtrot", bg(W)+poly("60,0 120,50 60,100 0,50",R), "나는 조종 불능이다. 나와 통신하라."],
+  ["G","Golf", [0,1,2,3,4,5].map(i=>rect(i*20,0,20,100,i%2?B:Y)).join(""), "도선사가 필요하다. (어선: 그물을 올리고 있다.)"],
+  ["H","Hotel", rect(0,0,60,100,W)+rect(60,0,60,100,R), "도선사가 타고 있다."],
+  ["I","India", bg(Y)+`<circle cx="60" cy="50" r="23" fill="${K}"/>`, "나는 좌현으로 변침하고 있다."],
+  ["J","Juliett", hstripes([[33.33,B],[33.34,W],[33.33,B]]), "화재가 났고 위험 화물이 있다(또는 위험 화물이 새고 있다). 나를 충분히 피하라."],
+  ["K","Kilo", rect(0,0,60,100,Y)+rect(60,0,60,100,B), "귀선과 통신하고 싶다."],
+  ["L","Lima", quarters(Y,K), "귀선은 즉시 정선하라."],
+  ["M","Mike", saltire(B,W), "본선은 정지해 있으며 대수속력이 없다."],
+  ["N","November", [...Array(16)].map((_,i)=>{const x=i%4,y=i>>2; return rect(x*30,y*25,30,25,(x+y)%2?W:B);}).join(""), "아니다. (부정)"],
+  ["O","Oscar", poly("0,0 120,0 120,100",R)+poly("0,0 120,100 0,100",Y), "사람이 물에 빠졌다."],
+  ["P","Papa", bg(B)+rect(40,33,40,34,W), "(항내) 출항 예정이니 전원 귀선하라. (해상 어선: 그물이 장애물에 걸렸다.)"],
+  ["Q","Quebec", bg(Y), "본선은 검역상 이상이 없다. 검역 통과 허가를 요청한다."],
+  ["R","Romeo", bg(R)+rect(48,0,24,100,Y)+rect(0,38,120,24,Y), null],
+  ["S","Sierra", bg(W)+rect(40,33,40,34,B), "본선의 기관은 후진 중이다."],
+  ["T","Tango", rect(0,0,40,100,R)+rect(40,0,40,100,W)+rect(80,0,40,100,B), "나를 피하라. 쌍끌이 트롤 작업 중이다."],
+  ["U","Uniform", quarters(R,W), "귀선은 위험을 향해 가고 있다."],
+  ["V","Victor", saltire(W,R), "도움이 필요하다."],
+  ["W","Whiskey", bg(B)+rect(24,20,72,60,W)+rect(46,38,28,24,R), "의료 지원이 필요하다."],
+  ["X","X-ray", bg(W)+rect(49,0,22,100,B)+rect(0,39,120,22,B), "실행하려는 것을 중지하고 본선의 신호에 주의하라."],
+  ["Y","Yankee", bg(Y)+[-120,-72,-24,24,72].map(o=>poly(`${o},100 ${o+24},100 ${o+144},0 ${o+120},0`,R)).join(""), "본선의 닻이 끌리고 있다."],
+  ["Z","Zulu", poly("0,0 120,0 60,50",K)+poly("120,0 120,100 60,50",B)+poly("120,100 0,100 60,50",R)+poly("0,100 0,0 60,50",Y), "예인선이 필요하다. (어선: 그물을 던지고 있다.)"]
+].map(([letter,name,shape,meaning])=>({letter,name,shape,meaning}));
+
+// 제비꼬리 깃발(A, B)은 파인 부분이 비어 보이도록 배경을 칠하지 않는다.
+const svg=(f,label)=>`<svg class="flag" viewBox="0 0 120 100" role="img" aria-label="${label}">${f.shape}</svg>`;
+
+const MODES = {
+  meaning: { title:"깃발 보고 뜻 맞히기", ask:"이 깃발의 뜻은?", needsMeaning:true },
+  flag:    { title:"뜻 보고 깃발 맞히기", ask:"이 뜻을 가진 깃발은?", needsMeaning:true },
+  letter:  { title:"깃발 보고 글자 맞히기", ask:"이 깃발의 글자는?", needsMeaning:false }
+};
+
+const shuffle=a=>{ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const poolFor=mode=>FLAGS.filter(f=>!MODES[mode].needsMeaning || f.meaning);
+const makeQuestion=(flag,mode)=>({
+  flag, mode,
+  choices: shuffle([flag, ...shuffle(poolFor(mode).filter(f=>f!==flag)).slice(0,3)])
+});
+const label=f=>`${f.letter} (${f.name})`;
+
+const app=document.getElementById("app");
+let settings={mode:"meaning", count:"10", timed:false};
+let game=null;
+
+// 오답 저장: 브라우저에 [글자, 유형]으로 남기고, 같은 문제를 맞히면 지운다.
+const STORE="signal-flag-quiz.wrong";
+function loadSaved(){
+  try{
+    return JSON.parse(localStorage.getItem(STORE)||"[]").filter(([l,m])=>
+      Object.hasOwn(MODES,m) && poolFor(m).some(f=>f.letter===l));
+  }catch{ return []; }
+}
+function storeSaved(list){
+  try{ localStorage.setItem(STORE,JSON.stringify(list)); }catch{}
+}
+function record(q,right){
+  const rest=loadSaved().filter(([l,m])=>!(l===q.flag.letter && m===q.mode));
+  storeSaved(right ? rest : [...rest,[q.flag.letter,q.mode]]);
+}
+
+// 제한 시간
+const LIMIT=10;
+let timer=null;
+function stopTimer(){ clearInterval(timer); timer=null; }
+function startTimer(){
+  const end=Date.now()+LIMIT*1000;
+  const tick=()=>{
+    const left=Math.max(0,Math.ceil((end-Date.now())/1000));
+    document.getElementById("time").textContent=`⏱ ${left}초`;
+    if(left===0) answer(null);
+  };
+  tick();
+  timer=setInterval(tick,200);
+}
+
+// 학습 모드: 깃발과 뜻 모아 보기
+function showStudy(){
+  app.innerHTML=`<section class="card"><h2>학습 모드</h2>
+    <ul class="wrong-list">${FLAGS.map(f=>`<li>${svg(f,label(f)+" 깃발")}<div>
+      <p><strong>${label(f)}</strong></p><p>${f.meaning || "단독 신호의 뜻 없음"}</p></div></li>`).join("")}</ul>
+    </section><div class="row"><button id="home">처음으로</button></div>`;
+  document.getElementById("home").onclick=showStart;
+  window.scrollTo(0,0);
+}
+
+function showStart(){
+  stopTimer();
+  game=null;
+  const saved=loadSaved();
+  const radios=(name,items)=>items.map(([v,t])=>
+    `<label><input type="radio" name="${name}" value="${v}" ${settings[name]===v?"checked":""}> ${t}</label>`).join("");
+  app.innerHTML=`<form class="card">
+    <fieldset><legend>문제 유형</legend>${radios("mode",[...Object.entries(MODES).map(([k,m])=>[k,m.title]),["mixed","섞어서 풀기"]])}</fieldset>
+    <fieldset><legend>문제 수</legend>${radios("count",[["10","10문제"],["20","20문제"],["all","전체"]])}</fieldset>
+    <fieldset><legend>제한 시간</legend><label><input type="checkbox" name="timed" ${settings.timed?"checked":""}> 문제당 ${LIMIT}초</label></fieldset>
+    <div class="row">
+      <button class="primary">시작하기</button>
+      <button type="button" id="study">학습 모드</button>
+    </div>
+    <p class="muted">알파벳 신호기 A–Z를 다룹니다. R은 현재 국제신호서에 단독 신호의 뜻이 없어 글자 맞히기에만 나옵니다.</p>
+  </form>
+  ${saved.length?`<section class="card"><h2>저장된 오답 ${saved.length}개</h2>
+    <p class="muted">이 브라우저에 저장됩니다. 맞힌 문제는 목록에서 빠집니다.</p>
+    <div class="row"><button id="review" class="primary">저장된 오답 풀기</button><button id="clear">기록 지우기</button></div></section>`:""}`;
+  const form=app.querySelector("form");
+  const readTimed=()=>{ settings.timed=form.elements.timed.checked; };
+  document.getElementById("study").onclick=()=>{ readTimed(); showStudy(); };
+  if(saved.length){
+    document.getElementById("review").onclick=()=>{
+      readTimed();
+      startRound(shuffle(saved).map(([l,m])=>makeQuestion(FLAGS.find(f=>f.letter===l),m)), 0, null);
+    };
+    document.getElementById("clear").onclick=()=>{
+      if(confirm("저장된 오답을 모두 지울까요?")){ storeSaved([]); showStart(); }
+    };
+  }
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const data=new FormData(e.target);
+    settings={mode:data.get("mode"), count:data.get("count"), timed:data.has("timed")};
+    const base=settings.mode==="mixed" ? FLAGS : poolFor(settings.mode);
+    const picked=shuffle(base).slice(0, settings.count==="all" ? base.length : Number(settings.count));
+    startRound(picked.map(flag=>{
+      let mode=settings.mode;
+      if(mode==="mixed") mode=shuffle(Object.keys(MODES).filter(k=>flag.meaning || !MODES[k].needsMeaning))[0];
+      return makeQuestion(flag,mode);
+    }), 0, null);
+  };
+}
+
+// retry: 0이면 첫 풀이, 1 이상이면 오답 다시 풀기 회차. first: 첫 풀이 점수
+function startRound(questions,retry,first){
+  game={questions,retry,first,index:0,score:0,wrong:[],picked:null};
+  showQuestion();
+}
+
+function showQuestion(){
+  const {questions,index,score,retry}=game;
+  const q=questions[index];
+  game.picked=null;
+  const prompt = q.mode==="flag" ? `<p class="prompt">“${q.flag.meaning}”</p>` : `<div class="big">${svg(q.flag,"문제 깃발")}</div>`;
+  const body=(c,i)=> q.mode==="meaning" ? `<span>${c.meaning}</span>`
+    : q.mode==="letter" ? `<span>${label(c)}</span>` : svg(c,`보기 ${i+1} 깃발`);
+  app.innerHTML=`
+    <div class="status"><span>${retry?`오답 다시 풀기 ${retry}회차 · `:""}${index+1} / ${questions.length}</span><span id="time"></span><span>점수 ${score}</span></div>
+    <progress value="${index}" max="${questions.length}"></progress>
+    <section class="card">
+      <h2>${MODES[q.mode].ask}</h2>
+      ${prompt}
+      <div class="choices ${q.mode==="flag"?"flags":""}">
+        ${q.choices.map((c,i)=>`<button class="choice" data-i="${i}"><span class="num">${i+1}</span>${body(c,i)}</button>`).join("")}
+      </div>
+      <p class="feedback" aria-live="polite"></p>
+      <div class="row"><button id="next" class="primary" hidden>${index+1===questions.length?"결과 보기":"다음 문제"}</button></div>
+    </section>
+    <div class="row"><button id="quit">처음으로</button></div>
+    <p class="muted">키보드: 1–4 선택, Enter 다음</p>`;
+  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>answer(Number(b.dataset.i)));
+  document.getElementById("next").onclick=next;
+  document.getElementById("quit").onclick=showStart;
+  if(settings.timed) startTimer();
+}
+
+// i가 null이면 시간 초과
+function answer(i){
+  if(!game || game.picked!==null) return;
+  stopTimer();
+  const q=game.questions[game.index];
+  const chosen=i===null ? null : q.choices[i];
+  const right=chosen===q.flag;
+  game.picked=i===null ? -1 : i;
+  if(right) game.score++; else game.wrong.push({q,chosen});
+  record(q,right);
+  app.querySelectorAll(".choice").forEach((b,n)=>{
+    b.disabled=true;
+    if(q.choices[n]===q.flag){ b.classList.add("correct"); b.insertAdjacentHTML("beforeend",`<strong class="ok" aria-label="정답">✔</strong>`); }
+    else if(n===i){ b.classList.add("wrong"); b.insertAdjacentHTML("beforeend",`<strong class="no" aria-label="내가 고른 오답">✘</strong>`); }
+  });
+  const fb=app.querySelector(".feedback");
+  fb.className="feedback "+(right?"ok":"no");
+  fb.textContent=(right?"정답! ":i===null?"시간 초과. ":"오답. ")+label(q.flag)+(q.flag.meaning?` — ${q.flag.meaning}`:"");
+  app.querySelector(".status span:last-child").textContent=`점수 ${game.score}`;
+  const nextButton=document.getElementById("next");
+  nextButton.hidden=false;
+  nextButton.focus();
+}
+
+function next(){
+  if(++game.index<game.questions.length) showQuestion(); else showResult();
+}
+
+function showResult(){
+  const {questions,score,wrong,retry}=game;
+  const total=questions.length;
+  const first=game.first || {score,total};
+  const items=wrong.map(({q,chosen})=>{
+    const mine = !chosen ? "시간 초과" : q.mode==="meaning" ? chosen.meaning : label(chosen);
+    return `<li>${svg(q.flag,label(q.flag)+" 깃발")}<div>
+      <p><strong>${label(q.flag)}</strong> <span class="muted">· ${MODES[q.mode].title}</span></p>
+      <p>${q.flag.meaning || "단독 신호의 뜻 없음"}</p>
+      <p class="no">내 답: ${mine}</p></div></li>`;
+  }).join("");
+  app.innerHTML=`
+    <section class="card">
+      <h2>${retry?`오답 다시 풀기 ${retry}회차 결과`:"결과"}</h2>
+      <p class="score">${score} / ${total}</p>
+      <p>정답률 ${Math.round(score/total*100)}%${retry?` · 첫 풀이 점수 ${first.score} / ${first.total}`:""}</p>
+    </section>
+    <section class="card">
+      <h2>오답 목록 (${wrong.length}개)</h2>
+      ${wrong.length ? `<ul class="wrong-list">${items}</ul>` : `<p>${retry?"틀렸던 문제를 모두 맞혔습니다! 🎉":"모두 맞혔습니다! 🎉"}</p>`}
+    </section>
+    <div class="row">
+      ${wrong.length?`<button id="retry" class="primary">오답 다시 풀기</button>`:""}
+      <button id="home">처음으로</button>
+    </div>`;
+  const retryButton=document.getElementById("retry");
+  if(retryButton) retryButton.onclick=()=>startRound(shuffle(wrong).map(w=>makeQuestion(w.q.flag,w.q.mode)), retry+1, first);
+  document.getElementById("home").onclick=showStart;
+  game=null;
+  window.scrollTo(0,0);
+}
+
+document.addEventListener("keydown",e=>{
+  if(!game || e.ctrlKey || e.altKey || e.metaKey) return;
+  if(/^[1-4]$/.test(e.key)) answer(Number(e.key)-1);
+});
+
+showStart();
+</script>
+</body>
+</html>
